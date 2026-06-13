@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VeritasAI — Fake News Detector</title>
+   <link
+  href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:ital,wght@0,400;0,600;1,400&family=Outfit:wght@300;400;600;700;800&display=swap"
+  rel="stylesheet" />
+
+<link rel="stylesheet" href="/index.css" />
+</head>
+
+<body>
+    <div class="page">
+
+        <!-- HEADER -->
+        <header>
+            <div>
+                <div class="logo">Verita- Fake news Detector</div>
+                <div class="logo-sub" style="color: #a46000; font-size: 12px;"">// Dont Let the Internet lie to you </div>
+            </div>
+            <div class=" live-badge">
+                    <div class="live-dot"></div><span>LIVE</span>
+                </div>
+        </header>
+
+        <!-- INPUT -->
+        <section class="input-section">
+            <div class="section-eyebrow">// Enter Claim to Verify</div>
+            <div class="input-shell">
+                <textarea id="claimInput" placeholder="e.g. India is the most populous country in the world..."
+                    rows="2"></textarea>
+                <button class="verify-btn" id="verifyBtn" onclick="runVerification()">
+                    <span class="btn-arrow">⚡</span>
+                    <span>Ask verita</span>
+                </button>
+            </div>
+            <div class="chips">
+                <span class="chips-label">TRY:</span>
+                <span class="chip" onclick="fillClaim('COVID-19 vaccines contain microchips')">COVID vaccines
+                    microchips</span>
+                <span class="chip" onclick="fillClaim('India is the most populous country in the world')">India most
+                    populous</span>
+                <span class="chip" onclick="fillClaim('5G towers cause cancer')">5G causes cancer</span>
+                <span class="chip" onclick="fillClaim('Moon landing was faked by NASA')">Moon landing faked</span>
+            </div>
+        </section>
+
+        <!-- PIPELINE LOADER -->
+        <div class="loader" id="loader">
+            <div class="pipe-track">
+                <div class="pipe-node" id="pn1">
+                    <div class="pipe-circle">📡</div>
+                    <div class="pipe-lbl">Fetch News</div>
+                </div>
+                <div class="pipe-connector" id="pc1"></div>
+                <div class="pipe-node" id="pn2">
+                    <div class="pipe-circle">🏛️</div>
+                    <div class="pipe-lbl">Source Eval</div>
+                </div>
+                <div class="pipe-connector" id="pc2"></div>
+                <div class="pipe-node" id="pn3">
+                    <div class="pipe-circle">🧠</div>
+                    <div class="pipe-lbl">Stance Detect</div>
+                </div>
+                <div class="pipe-connector" id="pc3"></div>
+                <div class="pipe-node" id="pn4">
+                    <div class="pipe-circle">⚖️</div>
+                    <div class="pipe-lbl">Scoring</div>
+                </div>
+                <div class="pipe-connector" id="pc4"></div>
+                <div class="pipe-node" id="pn5">
+                    <div class="pipe-circle">🏆</div>
+                    <div class="pipe-lbl">Verdict</div>
+                </div>
+            </div>
+            <div class="loader-status" id="loaderStatus">Initializing pipeline<span>...</span></div>
+        </div>
+
+        <!-- ERROR -->
+        <div class="error-box" id="errorBox">
+            <div class="error-icon">⚠️</div>
+            <div>
+                <div class="error-title">Pipeline Error</div>
+                <div class="error-detail" id="errorDetail"></div>
+            </div>
+        </div>
+
+        <!-- RESULTS HEADER -->
+        <div class="results-header" id="resultsHeader" style="cursor: pointer;" onclick="toggleResults()">
+            <div class="results-header-info">
+                <div class="results-eyebrow">// Verified Claim</div>
+                <div class="results-claim" id="resultsClaimText"></div>
+            </div>
+            <button class="results-toggle" id="resultsToggleBtn">▼</button>
+        </div>
+
+        <div id="resultsContentWrap">
+
+            <!-- VERDICT -->
+            <div class="verdict-wrap" id="verdictWrap">
+                <div class="verdict-card" id="verdictCard">
+                    <div class="verdict-hero">
+                        <div class="verdict-emoji" id="vEmoji"></div>
+                        <div class="verdict-info">
+                            <div class="verdict-eyebrow">// Final Verdict</div>
+                            <div class="verdict-headline" id="vHeadline"></div>
+                            <div class="verdict-reason" id="vReason"></div>
+                        </div>
+                    </div>
+                    <div class="verdict-stats">
+                        <div class="stat-item">
+                            <div class="stat-key">Confidence</div>
+                            <div class="stat-val" id="vConf"></div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-key">Articles Used</div>
+                            <div class="stat-val" id="vArticles"></div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-key">Supports</div>
+                            <div class="stat-val" id="vSupports"></div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-key">Refutes</div>
+                            <div class="stat-val" id="vRefutes"></div>
+                        </div>
+                        <div class="conf-bar-outer">
+                            <div class="stat-key">Confidence Meter</div>
+                            <div class="conf-bar-track">
+                                <div class="conf-bar-fill" id="confFill"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EVIDENCE -->
+            <div class="evidence-section" id="evidenceSection">
+                <div class="ev-header">
+                    <div class="ev-title">EVIDENCE ARTICLES</div>
+                    <div class="ev-meta-count" id="evMetaCount"></div>
+                </div>
+                <div class="ev-grid" id="evGrid"></div>
+            </div>
+
+        </div> <!-- End resultsContentWrap -->
+
+        <!-- HOW IT WORKS -->
+        <div class="hiw-section">
+            <div class="section-title" style="color:#C8ff57">HOW Verita WORKS</div>
+            <div class="hiw-grid">
+                <div class="hiw-card">
+                    <div class="hiw-step">STEP 01</div>
+                    <div class="hiw-title">Fetch News</div>
+                    <div class="hiw-desc">Pulls real-time articles related to your claim using reliable News APIs.</div>
+                </div>
+                <div class="hiw-card">
+                    <div class="hiw-step">STEP 02</div>
+                    <div class="hiw-title">Source Eval</div>
+                    <div class="hiw-desc">Analyzes the credibility and historical accuracy of the publishing sources.
+                    </div>
+                </div>
+                <div class="hiw-card">
+                    <div class="hiw-step">STEP 03</div>
+                    <div class="hiw-title">Stance Detect</div>
+                    <div class="hiw-desc">Uses NLP semantic similarity to extract evidence and determine if it Supports
+                        or Refutes the claim.</div>
+                </div>
+                <div class="hiw-card">
+                    <div class="hiw-step">STEP 04</div>
+                    <div class="hiw-title">Evidence Score</div>
+                    <div class="hiw-desc">Weighs each piece of evidence based on source credibility and direct matches.
+                    </div>
+                </div>
+                <div class="hiw-card">
+                    <div class="hiw-step">STEP 05</div>
+                    <div class="hiw-title">Final Verdict</div>
+                    <div class="hiw-desc">Aggregates all scores to give a final verdict and a confidence percentage.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TECHNOLOGIES USED -->
+        <div class="tech-section"
+            style="margin: 64px 0; padding-top: 40px; border-top: 1px solid var(--border); text-align: center;">
+            <div class="section-title" style="margin-bottom: 24px; font-size: 24px; color: #C8ff57;">TECHNOLOGIES USED
+            </div>
+            <div
+                style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: var(--muted); letter-spacing: 1px; line-height: 2; max-width: 800px; margin: 0 auto;">
+                <span style="color: var(--text); cursor: help;"
+                    title="Core language powering the entire backend architecture and Machine Learning logic.">Python</span>
+                <span style="color: #a46000; margin: 0 12px;">||</span>
+                <span style="color: var(--text); cursor: help;"
+                    title="Serves the RESTful API endpoints and seamlessly connects the frontend to the ML models.">Flask</span>
+                <span style="color: #a46000; margin: 0 12px;">||</span>
+                <span style="color: var(--text); cursor: help;"
+                    title="Generates dense vector embeddings of claims and articles for deep semantic comparison.">Sentence-Transformers</span>
+                <span style="color: #a46000; margin: 0 12px;">||</span>
+                <span style="color: var(--text); cursor: help;"
+                    title="Computes cosine similarity between embeddings to detect stance and relevance mathematically.">Scikit-Learn</span>
+                <span style="color: #a46000; margin: 0 12px;">||</span>
+                <span style="color: var(--text); cursor: help;"
+                    title="Scrapes, parses, and cleans full text intelligently from live article URLs retrieved from the web.">Newspaper3k</span>
+                <span style="color: #a46000; margin: 0 12px;">||</span>
+                <span style="color: var(--text); cursor: help;"
+                    title="Fetches live related news articles and headlines based on the user's input claim.">NewsAPI</span>
+                <span style="color: #a46000; margin: 0 12px;">||</span>
+                <span style="color: var(--text); cursor: help;"
+                    title="Architectural pattern used for the backend to handle verification requests and responses.">RESTful
+                    API</span> <span style="color: #a46000; margin: 0 12px;">||</span>
+                <span style="color: var(--text); cursor: help;"
+                    title="Structures the frontend layout, DOM tree, and user-facing components.">HTML5</span> <span
+                    style="color: #a46000; margin: 0 12px;">||</span>
+                <span style="color: var(--text); cursor: help;"
+                    title="Provides custom, responsive styling and animations for the premium VeritasAI aesthetic.">CSS3</span>
+                <span style="color: #a46000; margin: 0 12px;">||</span>
+                <span style="color: var(--text); cursor: help;"
+                    title="Handles dynamic DOM manipulation, async API requests, and interactive components logic.">Vanilla
+                    JS</span>
+            </div>
+        </div>
+
+        <footer>
+            <div style="margin-bottom: 24px; font-size: 14px; color: var(--text); letter-spacing: 1px;">VERITA AI //
+                FAKE NEWS DETECTION ENGINE // 2026</div>
+            <div
+                style="border-top: 1px solid var(--border); padding-top: 32px; margin-top: 24px; display: flex; flex-direction: column; align-items: center; gap: 16px;">
+                <div
+                    style="color: var(--accent); font-size: 16px; font-weight: 700; letter-spacing: 4px; margin-bottom: 16px;">
+                    // TEAM VERITA //</div>
+                <div
+                    style="display: grid; grid-template-columns: 1fr 1fr; gap: 32px; max-width: 600px; width: 100%; text-align: center; font-family: 'Outfit', sans-serif;">
+
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <span
+                            style="font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 4px;">Yatheesh
+                            Chandra</span>
+                        <span style="font-size: 12px; color: var(--muted);">R22EH147</span>
+                        <span style="font-size: 12px; color: var(--muted);">7399997455</span>
+                        <span style="font-size: 12px; color: var(--blue);">22020336214@reva.edu.in</span>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <span
+                            style="font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 4px;">Vedhankitha
+                            Digumoorthi</span>
+                        <span style="font-size: 12px; color: var(--muted);">R22EH151</span>
+                        <span style="font-size: 12px; color: var(--muted);">9032276009</span>
+                        <span style="font-size: 12px; color: var(--blue);">22020329881@reva.edu.in</span>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <span style="font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 4px;">Charan
+                            Tej Kumar</span>
+                        <span style="font-size: 12px; color: var(--muted);">R22EH171</span>
+                        <span style="font-size: 12px; color: var(--muted);">9398689902</span>
+                        <span style="font-size: 12px; color: var(--blue);">220210834092@reva.edu.in</span>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <span
+                            style="font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 4px;">Mohammed
+                            Yousuf Furqhan</span>
+                        <span style="font-size: 12px; color: var(--muted);">R22EH160</span>
+                        <span style="font-size: 12px; color: var(--muted);">8341692576</span>
+                        <span style="font-size: 12px; color: var(--blue);">22020331002@reva.edu.in</span>
+                    </div>
+
+                </div>
+
+                <!-- FOOTER LINKS -->
+                <div class="footer-links" style="margin-top: 32px;">
+                    <a href="javascript:void(0)" class="f-link" onclick="toggleFaqSection()">
+                        <span class="f-link-icon">❓</span> FAQ
+                    </a>
+                    <a href="https://github.com/Yousuf644/Fake-news-Detection-Using-Machine-Learning"
+                        target="_blank" rel="noopener" class="f-link">
+                        <span class="f-link-icon">🐙</span> GitHub
+                    </a>
+                    <a href="#" download class="f-link">
+                        <span class="f-link-icon">📄</span> Survey Paper
+                    </a>
+                    <a href="#" download class="f-link">
+                        <span class="f-link-icon">📑</span> Project Report
+                    </a>
+                </div>
+
+            </div>
+        </footer>
+
+        <!-- FAQ SECTION -->
+        <div class="faq-section" id="faqSection">
+            <div class="section-title">FREQUENTLY ASKED QUESTIONS</div>
+
+            <div class="faq-type-title">Common FAQ</div>
+
+            <div class="faq-item" data-type="COMMON">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">COMMON</div>
+                        How does the fact-checker work?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">Our system uses a 5-step NLP pipeline to retrieve related news, evaluate source
+                    credibility, detect the stance of evidence, score the evidence strength, and calculate a final
+                    aggregate verdict based on all factors.</div>
+            </div>
+            <div class="faq-item" data-type="COMMON">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">COMMON</div>
+                        What does "Likely True", "Unverified", or "Likely False" mean?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">These are the verdicts our system gives after analyzing your claim. Each verdict
+                    comes with a confidence score so you know how certain the result is.</div>
+            </div>
+            <div class="faq-item" data-type="COMMON">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">COMMON</div>
+                        Where does the information come from?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">We pull data from multiple trusted sources — including Google Fact Check, NewsAPI,
+                    The Guardian, and Wikipedia — to give you a well-rounded analysis.</div>
+            </div>
+            <div class="faq-item" data-type="COMMON">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">COMMON</div>
+                        What if no fact-check is found?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">If no existing fact-check exists for your claim, the system falls back to analyzing
+                    news articles directly and scores them based on relevance, credibility of the source, and how
+                    closely they relate to your claim.</div>
+            </div>
+
+            <div class="faq-type-title">Technical FAQ</div>
+
+            <div class="faq-item" data-type="TECH">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">TECH</div>
+                        How does the verification process actually work behind the scenes?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">It uses an NLP pipeline: retrieving articles via API, evaluating source credibility,
+                    detecting the stance of evidence using embeddings, scoring the evidence strength, and mathematically
+                    calculating an aggregate verdict.</div>
+            </div>
+            <div class="faq-item" data-type="TECH">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">TECH</div>
+                        How does the Model understand the meaning of my claim?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">It uses Sentence Transformers to convert your claim and the news content into dense
+                    vector representations. It then calculates cosine similarity to find the most semantically relevant
+                    sentences.</div>
+            </div>
+            <div class="faq-item" data-type="TECH">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">TECH</div>
+                        How is the final verdict actually calculated?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">The verdict engine aggregates individual scores of retrieved evidence. "SUPPORTS"
+                    evidence adds to the true probability, while "REFUTES" adds to the false probability. The final
+                    verdict is based on the highest probability.</div>
+            </div>
+            <div class="faq-item" data-type="TECH">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">TECH</div>
+                        What sources does the system pull from, and why these specifically?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">It pulls from trusted journalism through NewsAPI. Sources like Reuters, AP, and BBC
+                    are highly weighted because of their strict editorial guidelines and reliable factual reporting.
+                </div>
+            </div>
+            <div class="faq-item" data-type="TECH">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">TECH</div>
+                        How does the system decide if a news article is actually relevant to my claim?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">It measures semantic similarity between your claim and article sentences. If the
+                    similarity score exceeds a defined threshold, the article is considered relevant evidence.</div>
+            </div>
+            <div class="faq-item" data-type="TECH">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">TECH</div>
+                        What happens when sources disagree with each other?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">The system weighs conflicting evidence based on source credibility, similarity, and
+                    keyword matches. A strong, credible supporting article will outweigh a weak, unverified refuting
+                    article.</div>
+            </div>
+            <div class="faq-item" data-type="TECH">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">TECH</div>
+                        Why might two similar claims get different confidence scores?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">Confidence scores depend heavily on the quality and quantity of retrieved evidence.
+                    If one claim has direct factual matches from highly credible sources, it will score higher than a
+                    claim with only weak semantic similarities.</div>
+            </div>
+            <div class="faq-item" data-type="TECH">
+                <div class="faq-q" onclick="toggleFaq(this)">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="stance-tag faq">TECH</div>
+                        Does a high confidence score guarantee the claim is true or false?
+                    </div>
+                    <span class="faq-arr">▼</span>
+                </div>
+                <div class="faq-a">Not strictly. A high confidence score means the model found strong, highly relevant,
+                    and credible evidence that aligns with its verdict. However, it's always recommended to read the
+                    provided evidence directly for nuance.</div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // ── HELPERS ──────────────────────────────────────────────────────────────────
+        function $(id) { return document.getElementById(id) }
+
+        function fillClaim(text) {
+            $('claimInput').value = text;
+            $('claimInput').focus();
+        }
+
+        function hideAll() {
+            ['loader', 'errorBox', 'verdictWrap', 'evidenceSection', 'resultsHeader'].forEach(id => {
+                if ($(id)) $(id).classList.remove('show');
+            });
+            if ($('resultsContentWrap')) $('resultsContentWrap').style.display = 'none';
+        }
+
+        function toggleResults() {
+            const wrap = $('resultsContentWrap');
+            const btn = $('resultsToggleBtn');
+            if (wrap.style.display === 'none') {
+                wrap.style.display = 'block';
+                btn.classList.remove('collapsed');
+            } else {
+                wrap.style.display = 'none';
+                btn.classList.add('collapsed');
+            }
+        }
+
+        function toggleFaqSection() {
+            const sec = $('faqSection');
+            if (sec.classList.contains('open')) {
+                sec.classList.remove('open');
+            } else {
+                sec.classList.add('open');
+                sec.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function toggleFaq(el) {
+            el.closest('.faq-item').classList.toggle('open');
+        }
+
+        function showError(msg) {
+            hideAll();
+            $('errorDetail').textContent = msg;
+            $('errorBox').classList.add('show');
+            $('verifyBtn').disabled = false;
+        }
+
+        // ── PIPELINE ANIMATION ───────────────────────────────────────────────────────
+        const STEP_MSGS = [
+            'Fetching related news articles...',
+            'Evaluating source credibility & relevance...',
+            'Detecting stance & semantic similarity...',
+            'Scoring evidence strength...',
+            'Generating final verdict...',
+        ];
+
+        let pipeTimer = null;
+
+        function resetPipeline() {
+            for (let i = 1; i <= 5; i++) $(('pn' + i)).className = 'pipe-node';
+            for (let i = 1; i <= 4; i++) $(('pc' + i)).className = 'pipe-connector';
+        }
+
+        function animatePipeline() {
+            resetPipeline();
+            let step = 0;
+            function tick() {
+                if (step > 0) {
+                    $('pn' + step).className = 'pipe-node done';
+                    if (step <= 4) $('pc' + step).className = 'pipe-connector lit';
+                }
+                if (step < 5) {
+                    $('pn' + (step + 1)).className = 'pipe-node active';
+                    $('loaderStatus').innerHTML = STEP_MSGS[step] + '<span>...</span>';
+                }
+                step++;
+                if (step <= 5) pipeTimer = setTimeout(tick, 1000 + Math.random() * 400);
+            }
+            tick();
+        }
+
+        function finishPipeline() {
+            clearTimeout(pipeTimer);
+            for (let i = 1; i <= 5; i++) $('pn' + i).className = 'pipe-node done';
+            for (let i = 1; i <= 4; i++) $('pc' + i).className = 'pipe-connector lit';
+        }
+
+        // ── VERDICT RENDER ───────────────────────────────────────────────────────────
+        function verdictMeta(v) {
+            if (v === 'LIKELY_TRUE') return { emoji: '✅', label: 'LIKELY TRUE' };
+            if (v === 'LIKELY_FALSE') return { emoji: '❌', label: 'LIKELY FALSE' };
+            return { emoji: '❓', label: 'UNVERIFIED' };
+        }
+
+        function renderVerdict(data) {
+            const verdict = data.verdict || {};
+            const raw = (verdict.verdict || 'UNVERIFIED').toUpperCase().replace(/ /g, '_');
+            const conf = parseFloat(verdict.confidence || 0);
+            const reason = verdict.reason || 'Insufficient evidence to determine.';
+            const evidences = data.evidences || [];
+            const supports = evidences.filter(e => (e.stance || '').toUpperCase() === 'SUPPORTS').length;
+            const refutes = evidences.filter(e => (e.stance || '').toUpperCase() === 'REFUTES').length;
+            const meta = verdictMeta(raw);
+
+            const card = $('verdictCard');
+            card.setAttribute('data-v', raw);
+            $('vEmoji').textContent = meta.emoji;
+            $('vHeadline').textContent = meta.label;
+            $('vReason').textContent = reason;
+            $('vConf').textContent = (conf * 100).toFixed(0) + '%';
+            $('vArticles').textContent = data.articles_used ?? evidences.length;
+            $('vSupports').textContent = supports;
+            $('vRefutes').textContent = refutes;
+
+            $('verdictWrap').classList.add('show');
+            setTimeout(() => { $('confFill').style.width = (conf * 100) + '%'; }, 80);
+        }
+
+        // ── EVIDENCE RENDER ──────────────────────────────────────────────────────────
+        function safeDate(raw) {
+            if (!raw) return 'N/A';
+            try { return new Date(raw).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); }
+            catch { return raw; }
+        }
+
+        function renderEvidence(evidences) {
+            const grid = $('evGrid');
+            grid.innerHTML = '';
+
+            if (!evidences || evidences.length === 0) {
+                grid.innerHTML = '<p style="font-family:\'IBM Plex Mono\',monospace;font-size:12px;color:var(--muted);padding:24px 0">No evidence articles returned from pipeline.</p>';
+                $('evidenceSection').classList.add('show');
+                return;
+            }
+
+            $('evMetaCount').textContent = evidences.length + ' SOURCES ANALYZED';
+
+            evidences.forEach((ev) => {
+                const stance = (ev.stance || 'NEUTRAL').toUpperCase();
+                const cred = (ev.credibility || 'LOW').toUpperCase();
+                const strength = (ev.evidence_strength || 'WEAK').toUpperCase();
+                const sim = parseFloat(ev.similarity || 0);
+                const score = parseFloat(ev.score || 0);
+                const sentence = ev.best_sentence || 'Content not available.';
+                const stanceReason = ev.stance_reason || '';
+                const url = ev.url || '#';
+                const title = ev.title || 'Untitled Article';
+                const source = ev.source || 'Unknown Source';
+                const date = safeDate(ev.published_date || ev.date);
+                const direct = ev.direct_match;
+
+                const card = document.createElement('div');
+                card.className = 'ev-card';
+                card.setAttribute('data-stance', stance);
+
+                card.innerHTML = `
+      <div class="ev-top" style="cursor: pointer;" onclick="toggleCard(this)">
+        <div class="stance-tag">${stance}</div>
+        <div class="ev-meta-col">
+          <div class="ev-art-title" title="${escHtml(title)}">${escHtml(title)}</div>
+          <div class="ev-source-row">
+            <span class="ev-source">${escHtml(source)}</span>
+            <span class="ev-date">${escHtml(date)}</span>
+            <span class="cred-tag ${cred}">${cred}</span>
+            ${direct ? '<span class="direct-tag">✓ Direct Match</span>' : ''}
+          </div>
+        </div>
+        <button class="ev-toggle">DETAILS ▾</button>
+      </div>
+      <div class="ev-body">
+        <div class="ev-sentence">"${escHtml(sentence)}"</div>
+        ${stanceReason ? `<div class="ev-reason-text">Stance reason: ${escHtml(stanceReason)}</div>` : ''}
+        <div class="scores-row">
+          <div class="sc-item"><div class="sc-key">Similarity</div><div class="sc-val">${(sim * 100).toFixed(0)}%</div></div>
+          <div class="sc-item"><div class="sc-key">Evidence Score</div><div class="sc-val">${(score * 100).toFixed(0)}%</div></div>
+        </div>
+        <div class="strength-pill ${strength}">${strength}</div>
+        ${url && url !== '#' && url !== 'N/A'
+                        ? `<br><a class="ev-link" href="${url}" target="_blank" rel="noopener">↗ READ FULL ARTICLE</a>`
+                        : ''}
+      </div>`;
+
+                grid.appendChild(card);
+            });
+
+            $('evidenceSection').classList.add('show');
+        }
+
+        function toggleCard(elem) {
+            const card = elem.closest('.ev-card');
+            const body = card.querySelector('.ev-body');
+            const btn = card.querySelector('.ev-toggle');
+            const open = body.classList.toggle('open');
+            btn.textContent = open ? 'CLOSE ▴' : 'DETAILS ▾';
+        }
+
+        function escHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // ── MAIN FLOW ─────────────────────────────────────────────────────────────────
+        async function runVerification() {
+            const claim = $('claimInput').value.trim();
+            if (!claim) { alert('Please enter a claim to verify.'); return; }
+
+            hideAll();
+            clearTimeout(pipeTimer);
+            $('verifyBtn').disabled = true;
+            $('loader').classList.add('show');
+            animatePipeline();
+
+            try {
+                const API_URL = "http://127.0.0.1:5000/verify";
+                const resp = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ claim })
+                });
+
+                if (!resp.ok) {
+                    const err = await resp.json().catch(() => ({}));
+                    throw new Error(err.error || 'Server returned ' + resp.status);
+                }
+
+                const data = await resp.json();
+                console.log("DATA FROM BACKEND:", data);
+
+                // Let animation finish gracefully
+                await new Promise(r => setTimeout(r, 500));
+                finishPipeline();
+                await new Promise(r => setTimeout(r, 350));
+                $('loader').classList.remove('show');
+
+                $('resultsClaimText').textContent = data.claim || claim;
+                $('resultsHeader').classList.add('show');
+                if ($('resultsContentWrap')) $('resultsContentWrap').style.display = 'block';
+                if ($('resultsToggleBtn')) $('resultsToggleBtn').classList.remove('collapsed');
+
+                renderVerdict(data);
+                renderEvidence(data.evidences || []);
+
+            } catch (err) {
+                clearTimeout(pipeTimer);
+                let msg = err.message || 'Unknown error occurred.';
+                if (msg.toLowerCase().includes('fetch') || msg.toLowerCase().includes('failed')) {
+                    msg = 'Cannot reach backend at 127.0.0.1:5000.\n\nMake sure api.py is running:\n\n  python api.py';
+                }
+                showError(msg);
+            } finally {
+                $('verifyBtn').disabled = false;
+            }
+        }
+
+        // Enter to submit
+        $('claimInput').addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runVerification(); }
+        });
+    </script>
+</body>
+
+</html>
