@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import csv
 import logging
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from evidence_scorer import score_evidence
@@ -81,11 +83,12 @@ def extract_and_detect_stance(
         best_sentence, similarity = find_best_evidence_sentence(claim, content)
         if not best_sentence:
             best_sentence = "Content not available"
-        direct_match = has_direct_factual_match(claim, best_sentence)
 
         credibility = article.get("source_eval", {}).get("credibility", "LOW")
 
         stance_result = detect_stance(claim=claim, evidence=best_sentence)
+        overlap_ratio = float(stance_result.get("overlap_ratio", 0.0))
+        stance_name = stance_result.get("stance", "NEUTRAL")
 
         evidence = {
             "title": article.get("title", "N/A"),
@@ -94,11 +97,16 @@ def extract_and_detect_stance(
             "credibility": credibility,
             "similarity": round(float(similarity), 4),
             "best_sentence": best_sentence,
-            "stance": stance_result.get("stance", "NEUTRAL"),
+            "stance": stance_name,
             "stance_reason": stance_result.get("reason", ""),
-            "direct_match": bool(stance_result.get("direct_match", direct_match)),
+            "direct_match": bool(stance_result.get("direct_match", False)),
+            "overlap_ratio": overlap_ratio,
         }
         evidences.append(evidence)
+
+        if config.debug_print:
+            print(f"Claim: {claim[:50]}")
+            print(f"  similarity={similarity:.3f}, overlap_ratio={overlap_ratio:.3f}, stance={stance_name}")
 
         _debug_print(
             config.debug_print,
@@ -214,12 +222,45 @@ def generate_final_verdict(evidences: list[dict[str, Any]], config: PipelineConf
     return verdict
 
 
-def run_pipeline(claim: str, config: PipelineConfig | None = None) -> dict[str, Any]:
+def _write_stance_diagnostics_csv(claim: str, evidences: list[dict[str, Any]], output_file: Path) -> None:
+    """Write per-evidence stance diagnostics to a CSV file."""
+    fieldnames = [
+        "claim",
+        "source",
+        "url",
+        "similarity",
+        "overlap_ratio",
+        "stance",
+        "direct_match",
+        "best_sentence",
+    ]
+
+    output_file.parent.mkdir(parents=True, exist_ok=True)
+    with output_file.open("w", newline="", encoding="utf-8") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
+        writer.writeheader()
+        for evidence in evidences:
+            writer.writerow(
+                {
+                    "claim": claim,
+                    "source": evidence.get("source", ""),
+                    "url": evidence.get("url", ""),
+                    "similarity": evidence.get("similarity", 0.0),
+                    "overlap_ratio": evidence.get("overlap_ratio", 0.0),
+                    "stance": evidence.get("stance", "NEUTRAL"),
+                    "direct_match": evidence.get("direct_match", False),
+                    "best_sentence": evidence.get("best_sentence", ""),
+                }
+            )
+
+
+def run_pipeline(claim: str, config: PipelineConfig | None = None, articles: list[dict[str, Any]] | None = None, diagnostics_csv: Path | None = None) -> dict[str, Any]:
     """Run the full claim verification pipeline in order."""
     active_config = config or PipelineConfig()
     LOGGER.info("Pipeline started.")
 
-    articles = retrieve_articles(claim, active_config)
+    if articles is None:
+        articles = retrieve_articles(claim, active_config)
     if not articles:
         LOGGER.info("No articles retrieved. Returning early with UNVERIFIED verdict.")
         return {
@@ -270,6 +311,9 @@ def run_pipeline(claim: str, config: PipelineConfig | None = None) -> dict[str, 
     else:
         evidences = score_evidences(filtered_evidences, active_config)
         verdict = generate_final_verdict(evidences, active_config)
+
+    if diagnostics_csv is not None:
+        _write_stance_diagnostics_csv(claim, evidences, diagnostics_csv)
 
     result = {
         "claim": claim,

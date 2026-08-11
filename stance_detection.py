@@ -56,6 +56,10 @@ STOPWORDS = {
     "it",
 }
 
+SUPPORTS_THRESHOLD = 0.55
+REFUTES_THRESHOLD = 0.35
+DIRECT_MATCH_OVERLAP = 0.5
+
 
 def _semantic_stance_score(claim: str, evidence: str) -> float:
     """Compute semantic alignment score between claim and evidence."""
@@ -75,14 +79,27 @@ def _keyword_tokens(text: str) -> set[str]:
     return {token for token in tokens if token not in STOPWORDS and len(token) > 2}
 
 
-def has_direct_factual_match(claim: str, evidence: str) -> bool:
-    """Detect explicit factual match between claim and evidence text."""
-
+def _compute_overlap_ratio(claim: str, evidence: str) -> float:
+    """Compute claim/evidence keyword overlap ratio for diagnostics."""
     claim_tokens = _keyword_tokens(claim)
     evidence_tokens = _keyword_tokens(evidence)
 
-    if not claim_tokens or not evidence_tokens:
+    if not claim_tokens:
+        return 0.0
+
+    overlap = claim_tokens.intersection(evidence_tokens)
+    return float(len(overlap)) / len(claim_tokens)
+
+
+def has_direct_factual_match(claim: str, evidence: str) -> bool:
+    """Detect explicit factual match between claim and evidence text."""
+
+    overlap_ratio = _compute_overlap_ratio(claim, evidence)
+    if overlap_ratio == 0.0:
         return False
+
+    claim_tokens = _keyword_tokens(claim)
+    evidence_tokens = _keyword_tokens(evidence)
 
     # Important status words in claim must also exist in evidence
     state_words_in_claim = claim_tokens.intersection(STATE_WORDS)
@@ -91,12 +108,9 @@ def has_direct_factual_match(claim: str, evidence: str) -> bool:
         if word not in evidence_tokens:
             return False
 
-    overlap = claim_tokens.intersection(evidence_tokens)
-    overlap_ratio = len(overlap) / len(claim_tokens)
-
     has_contradiction = _has_any_cue(evidence, CONTRADICTION_CUES)
 
-    return overlap_ratio >= 0.9 and not has_contradiction
+    return overlap_ratio >= DIRECT_MATCH_OVERLAP and not has_contradiction
 
 
 def _rule_override(evidence: str) -> tuple[str, float, str] | None:
@@ -129,10 +143,13 @@ def detect_stance(claim: str, evidence: str) -> dict:
             "stance": "NEUTRAL",
             "confidence": 0.0,
             "reason": "Claim or evidence is empty after cleaning.",
+            "direct_match": False,
+            "overlap_ratio": 0.0,
         }
 
     # 1) Semantic baseline (primary signal)
     semantic_score = _semantic_stance_score(claim_clean, evidence_clean)
+    overlap_ratio = _compute_overlap_ratio(claim_clean, evidence_clean)
 
     # 2) Direct factual match safeguard for explicit claim statements.
     direct_match = has_direct_factual_match(claim_clean, evidence_clean)
@@ -142,19 +159,20 @@ def detect_stance(claim: str, evidence: str) -> dict:
             "confidence": 0.9,
             "reason": "Direct factual match detected between claim and evidence.",
             "direct_match": True,
+            "overlap_ratio": float(round(overlap_ratio, 4)),
         }
 
     # 3) Rule-based override (secondary, high-priority cues)
     #override = _rule_override(evidence_clean)
     #if override:
      #   stance, confidence, reason = override
-      #  return {"stance": stance, "confidence": confidence, "reason": reason, "direct_match": False}
+      #  return {"stance": stance, "confidence": confidence, "reason": reason, "direct_match": False, "overlap_ratio": float(round(overlap_ratio, 4))}
 
     # 4) Default semantic decision boundaries
-    if semantic_score >= 0.85:
+    if semantic_score >= SUPPORTS_THRESHOLD:
       stance = "SUPPORTS"
       reason = "Very high semantic alignment."
-    elif semantic_score <= 0.25:
+    elif semantic_score <= REFUTES_THRESHOLD:
      stance = "REFUTES"
      reason = "Very low semantic alignment."
     else:
@@ -166,6 +184,7 @@ def detect_stance(claim: str, evidence: str) -> dict:
         "confidence": float(round(semantic_score, 4)),
         "reason": reason,
         "direct_match": False,
+        "overlap_ratio": float(round(overlap_ratio, 4)),
     }
 
 

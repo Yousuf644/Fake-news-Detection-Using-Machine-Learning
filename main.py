@@ -1,124 +1,60 @@
-"""Entry point for the fake news detection backend project."""
+import os
+import logging
+from pathlib import Path
 
-from decision_engine import determine_verdict
-from news_fetcher import fetch_news_articles
-from semantic_similarity import find_best_evidence_sentence
+from flask import Flask, jsonify, make_response, request, send_from_directory
+from pipeline import run_pipeline, PipelineConfig
+from flask import Flask
+app = Flask(__name__)
 
-
-def _get_evidence_label(similarity_score: float) -> str:
-    """Classify evidence strength based on similarity thresholds."""
-    if similarity_score > 0.55:
-        return "Strong Evidence"
-    if 0.35 <= similarity_score <= 0.55:
-        return "Weak Evidence"
-    return "Not Relevant"
+app = Flask(__name__, static_folder=str(Path(__file__).resolve().parent), static_url_path="")
+logging.basicConfig(level=logging.INFO)
+BASE_DIR = Path(__file__).resolve().parent
 
 
-def _print_header(claim: str) -> None:
-    """Print the main claim verification report header."""
-    print("=" * 49)
-    print("CLAIM VERIFICATION RESULT")
-    print("=" * 49)
-    print()
-    print(f"Claim: {claim}")
-    print()
+@app.route("/")
+def home():
+    return send_from_directory(BASE_DIR, "index.html")
 
+# Manual CORS setup to avoid needing flask-cors package
+@app.after_request
+def after_request(response):
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    response.headers.add('Access-Control-Allow-Headers', 'Content-Type,Authorization')
+    response.headers.add('Access-Control-Allow-Methods', 'GET,PUT,POST,DELETE,OPTIONS')
+    return response
 
-def _analyze_articles(claim: str, articles: list[dict]) -> tuple[list[dict], list[float]]:
-    """Attach evidence details to each article and collect similarity scores."""
-    analyzed_articles: list[dict] = []
-    similarity_scores: list[float] = []
+@app.route('/verify', methods=['GET', 'POST', 'OPTIONS'])
+def verify_claim():
+    # Handle CORS preflight
+    if request.method == 'OPTIONS':
+        return make_response()
 
-    for article in articles:
-        article_content = article.get("content", "")
-        evidence_sentence, similarity_score = (
-            find_best_evidence_sentence(claim, article_content)
-            if article_content and article_content != "Content not available"
-            else ("Content not available", 0.0)
-        )
-        evidence_label = _get_evidence_label(similarity_score)
-
-        enriched_article = dict(article)
-        enriched_article["similarity_score"] = similarity_score
-        enriched_article["evidence_label"] = evidence_label
-        enriched_article["evidence_sentence"] = evidence_sentence
-        analyzed_articles.append(enriched_article)
-        similarity_scores.append(similarity_score)
-
-    return analyzed_articles, similarity_scores
-
-
-def _print_verdict(similarity_scores: list[float]) -> None:
-    """Print final verdict and confidence score."""
-    decision = determine_verdict(similarity_scores)
-    print(f"Final Verdict: {decision['verdict']}")
-    print(f"Confidence Score: {decision['confidence']:.2f}\n")
-
-
-def _print_evidence_section_header() -> None:
-    """Print the evidence articles section heading."""
-    print("-" * 49)
-    print("Evidence Articles")
-    print("-" * 49)
-    print()
-
-
-def _print_articles(articles: list[dict]) -> None:
-    """Print fetched articles in a professional format."""
-    for index, article in enumerate(articles, start=1):
-        print(f"{index}. Title: {article.get('title', 'N/A')}")
-        print(f"   Source: {article.get('source name', 'N/A')}")
-        print(f"   Date: {article.get('published date', 'N/A')}")
-        print(f"   Similarity Score: {article.get('similarity_score', 0.0):.2f}")
-        print(f"   Evidence Strength: {article.get('evidence_label', 'Not Relevant')}")
-        print("   Evidence Sentence:")
-        print(f"   {article.get('evidence_sentence', 'Content not available')}")
-        print(f"   Link: {article.get('url', 'N/A')}")
-        print()
-    print("-" * 49)
-
-
-def main() -> None:
-    """Run the application."""
-    claim = input("Enter a claim to verify: ").strip()
-    if not claim:
-        print("Please enter a valid claim.")
-        return
-
+    if request.method == 'GET':
+        return jsonify({
+            "message": "Send a POST request to /verify with JSON body {'claim': '...'}.",
+            "example": {"claim": "Your claim here"}
+        }), 200
+        
+    data = request.get_json()
+    if not data or 'claim' not in data:
+        return jsonify({"error": "Missing 'claim' in request body."}), 400
+        
+    claim = data['claim']
+    app.logger.info(f"Received claim for verification: {claim}")
+    
     try:
-        articles = fetch_news_articles(claim)
-    except ValueError:
-        _print_header(claim)
-        print("Final Verdict: Unverified Claim")
-        print("Confidence Score: 0.00\n")
-        _print_evidence_section_header()
-        print("Insufficient evidence from trusted sources.")
-        print("-" * 49)
-        return
-    except RuntimeError as exc:
-        _print_header(claim)
-        print("Final Verdict: Unverified Claim")
-        print("Confidence Score: 0.00\n")
-        _print_evidence_section_header()
-        print(f"Error: {exc}")
-        print("-" * 49)
-        return
-
-    if not articles:
-        _print_header(claim)
-        print("Final Verdict: Unverified Claim")
-        print("Confidence Score: 0.00\n")
-        _print_evidence_section_header()
-        print("Insufficient evidence from trusted sources.")
-        print("-" * 49)
-        return
-
-    _print_header(claim)
-    analyzed_articles, similarity_scores = _analyze_articles(claim, articles)
-    _print_verdict(similarity_scores)
-    _print_evidence_section_header()
-    _print_articles(analyzed_articles)
-
+        # Run the existing NLP pipeline
+        # You can adjust max_articles in the config if you want it to be faster or more thorough
+        config = PipelineConfig(max_articles=5, debug_print=True)
+        result = run_pipeline(claim, config)
+        
+        return jsonify(result), 200
+        
+    except Exception as e:
+        app.logger.error(f"Error processing claim: {str(e)}", exc_info=True)
+        return jsonify({"error": "An internal error occurred during verification."}), 500
 
 if __name__ == "__main__":
-    main()
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
